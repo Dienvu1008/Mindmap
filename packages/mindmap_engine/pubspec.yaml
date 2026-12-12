@@ -1,0 +1,18 @@
+name: mindmap_engine
+description: >-
+  Pure-Dart mind map engine: model, validation, edits with undo/redo,
+  deterministic serialization, layouts, search, import/export and AI
+  proposals. No Flutter, no database, no host application types.
+publish_to: "none"
+version: 0.1.0
+repository: https://github.com/Dienvu1008/Mindmap
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+
+dependencies:
+  xml: ^7.0.1 # MIT; OPML and FreeMind adapters (already shipped by LifeFlow, inventory pub:xml 7.0.1)
+
+dev_dependencies:
+  test: ^1.25.0
+  lints: ^5.0.0

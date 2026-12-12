@@ -1,0 +1,23 @@
+name: mindmap_flutter
+description: >-
+  Flutter mind map editor on top of mindmap_engine: canvas with pan and
+  zoom, mouse, touch and keyboard editing, mini-map, panels, and PNG, SVG
+  and PDF export. No persistence and no host application types.
+publish_to: "none"
+version: 0.1.0
+repository: https://github.com/Dienvu1008/Mindmap
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+  flutter: ">=3.24.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  mindmap_engine:
+    path: ../mindmap_engine
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0

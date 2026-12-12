@@ -1,0 +1,23 @@
+name: mindmap_example
+description: A standalone mind map app built on mindmap_flutter (Windows and Android).
+publish_to: "none"
+version: 0.1.0+1
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+  flutter: ">=3.24.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  mindmap_flutter:
+    path: ../packages/mindmap_flutter
+  # No plugins: folders come from dart:io (lib/app_dirs.dart).
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
