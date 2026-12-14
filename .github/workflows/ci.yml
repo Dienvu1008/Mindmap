@@ -47,6 +47,8 @@ jobs:
   builds:
     needs: flutter
     strategy:
+      # One platform's failure must not cancel the other's build.
+      fail-fast: false
       matrix:
         include:
           - os: windows-latest
@@ -57,9 +59,20 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: subosito/flutter-action@v2
+        if: runner.os != 'Windows'
         with:
           channel: stable
           flutter-version: 3.47.2
+      # On windows-latest the action's setup script needs `unzip`, which the
+      # runner does not have (exit 127). Take the same release by its git tag.
+      - name: Flutter 3.47.2 (Windows, from the git tag)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          git clone --depth 1 --branch 3.47.2 https://github.com/flutter/flutter.git "$env:RUNNER_TOOL_CACHE\flutter-3.47.2"
+          "$env:RUNNER_TOOL_CACHE\flutter-3.47.2\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+      - name: Flutter version
+        run: flutter --version
       - uses: actions/setup-java@v4
         if: matrix.target == 'apk'
         with: {distribution: temurin, java-version: "17"}
