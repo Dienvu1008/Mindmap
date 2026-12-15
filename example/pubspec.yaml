@@ -17,6 +17,11 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  # Device checks (test_driver/); part of the Flutter SDK and not a plugin,
+  # so it builds without symlink support (Windows Developer Mode).
+  flutter_driver:
+    sdk: flutter
+  test: any
   flutter_lints: ^5.0.0
 
 flutter:

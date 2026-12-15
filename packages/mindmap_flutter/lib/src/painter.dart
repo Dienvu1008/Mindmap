@@ -86,10 +86,8 @@ class MindMapPainter extends CustomPainter {
     final dragged = <String>{for (final id in overlay.dragIds) ...map.subtreeIds(id)};
     final base = map.depthOf(layout.rootId) ?? 0;
 
-    // Parent-child lines.
-    for (final c in layout.connectors) {
-      final lo = Rect2.fromLTRB(math.min(c.from.x, c.to.x), math.min(c.from.y, c.to.y), math.max(c.from.x, c.to.x), math.max(c.from.y, c.to.y));
-      if (!lo.inflate(2).overlaps(visible) && !visible.contains(c.from)) continue;
+    // Parent-child lines: only those near the visible area (grid index).
+    for (final c in cull ? layout.connectorsIn(visible) : layout.connectors) {
       final box = layout.boxes[c.childId]!;
       final st = resolveNodeStyle(map, c.childId, depth: box.depth + base, branchIndex: box.branchIndex);
       final p = Path()..moveTo(c.from.x, c.from.y);

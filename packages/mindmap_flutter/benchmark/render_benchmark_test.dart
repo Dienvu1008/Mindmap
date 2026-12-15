@@ -36,7 +36,8 @@ void main() {
       tester.view.physicalSize = const Size(1600, 1000);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      final c = MindMapController(map: build(n), ids: SequentialIdGenerator(prefix: 'e'));
+      // Every node shown (no folding on open), so sizes compare.
+      final c = MindMapController(map: build(n), ids: SequentialIdGenerator(prefix: 'e'), autoCollapseAbove: 1 << 30);
       final sw = Stopwatch()..start();
       await tester.pumpWidget(MaterialApp(home: Scaffold(body: MindMapCanvas(controller: c))));
       await tester.pump();

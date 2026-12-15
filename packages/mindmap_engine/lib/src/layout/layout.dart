@@ -66,12 +66,20 @@ final class NodeBox {
 
 /// The line from a parent to a child, between two anchor points.
 final class Connector {
-  const Connector({required this.parentId, required this.childId, required this.from, required this.to, required this.direction});
+  Connector({required this.parentId, required this.childId, required this.from, required this.to, required this.direction});
   final String parentId;
   final String childId;
   final Point2 from;
   final Point2 to;
   final BranchDirection direction;
+
+  /// The box around the line (its curve stays within its two ends).
+  late final Rect2 bounds = Rect2.fromLTRB(
+    math.min(from.x, to.x),
+    math.min(from.y, to.y),
+    math.max(from.x, to.x),
+    math.max(from.y, to.y),
+  );
 }
 
 /// Where every shown node of a map is. Coordinates are relative to the
@@ -117,6 +125,50 @@ final class MindMapLayout {
       }
     }
     return best;
+  }
+
+  late final Map<(int, int), List<Connector>> _lineGrid = _buildLineGrid();
+
+  /// Lines whose box covers more than this many cells are kept in one list
+  /// checked directly (radial layouts have large diagonal boxes).
+  static const _maxCellsPerLine = 256;
+  final _longLines = <Connector>[];
+
+  Map<(int, int), List<Connector>> _buildLineGrid() {
+    final g = <(int, int), List<Connector>>{};
+    for (final c in connectors) {
+      final b = c.bounds;
+      final x0 = (b.left / _cell).floor(), x1 = (b.right / _cell).floor();
+      final y0 = (b.top / _cell).floor(), y1 = (b.bottom / _cell).floor();
+      if ((x1 - x0 + 1) * (y1 - y0 + 1) > _maxCellsPerLine) {
+        _longLines.add(c);
+        continue;
+      }
+      for (var cx = x0; cx <= x1; cx++) {
+        for (var cy = y0; cy <= y1; cy++) {
+          (g[(cx, cy)] ??= []).add(c);
+        }
+      }
+    }
+    return g;
+  }
+
+  /// The parent-child lines whose box touches [r], each once (for drawing
+  /// only what is on screen without visiting every line).
+  List<Connector> connectorsIn(Rect2 r) {
+    final lines = _lineGrid; // building the grid also fills _longLines
+    final seen = <Connector>{
+      for (final c in _longLines)
+        if (c.bounds.inflate(2).overlaps(r)) c,
+    };
+    for (var cx = (r.left / _cell).floor(); cx <= (r.right / _cell).floor(); cx++) {
+      for (var cy = (r.top / _cell).floor(); cy <= (r.bottom / _cell).floor(); cy++) {
+        for (final c in lines[(cx, cy)] ?? const <Connector>[]) {
+          if (c.bounds.inflate(2).overlaps(r)) seen.add(c);
+        }
+      }
+    }
+    return seen.toList();
   }
 
   /// The boxes that touch [r] (for drawing only what is on screen).

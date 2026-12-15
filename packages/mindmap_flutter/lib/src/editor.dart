@@ -112,7 +112,13 @@ class _MindMapEditorState extends State<MindMapEditor> {
           color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.95),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             IconButton(tooltip: s.zoomOut, icon: const Icon(Icons.remove), onPressed: () => c.zoomBy(1 / 1.2)),
-            SizedBox(width: 48, child: Text('${(c.view.zoom * 100).round()}%', textAlign: TextAlign.center)),
+            SizedBox(
+              width: 48,
+              child: ListenableBuilder(
+                listenable: c.viewportListenable,
+                builder: (_, __) => Text('${(c.view.zoom * 100).round()}%', textAlign: TextAlign.center),
+              ),
+            ),
             IconButton(tooltip: s.zoomIn, icon: const Icon(Icons.add), onPressed: () => c.zoomBy(1.2)),
             IconButton(tooltip: s.fitToScreen, icon: const Icon(Icons.fit_screen), onPressed: c.fitToScreen),
             IconButton(tooltip: s.centerRoot, icon: const Icon(Icons.center_focus_strong), onPressed: () => c.centerOn()),
@@ -168,6 +174,9 @@ class _MindMapEditorState extends State<MindMapEditor> {
               icon: Icon(c.view.focusId == null ? Icons.center_focus_weak : Icons.zoom_out_map),
               onPressed: c.view.focusId != null ? () => c.focusBranch(null) : (sel != null && sel != c.map.rootId ? () => c.focusBranch(sel) : null),
             ),
+            c.view.collapsed.isEmpty
+                ? IconButton(tooltip: s.collapseAll, icon: const Icon(Icons.unfold_less), onPressed: () => c.collapseToDepth(1))
+                : IconButton(tooltip: s.expandAll, icon: const Icon(Icons.unfold_more), onPressed: c.expandAll),
             IconButton(tooltip: '${s.search} (Ctrl+F)', isSelected: _search, icon: const Icon(Icons.search), onPressed: () => setState(() => _search = !_search)),
             const Spacer(),
             ...widget.actions,
@@ -278,6 +287,8 @@ class _MindMapEditorState extends State<MindMapEditor> {
                   PopupMenuItem(value: () => _sheet((_) => MindMapOutline(controller: c, strings: s)), child: Text(s.outline)),
                   PopupMenuItem(value: () => c.startLinking(), enabled: sel != null && !ro, child: Text(s.link)),
                   PopupMenuItem(value: c.fitToScreen, child: Text(s.fitToScreen)),
+                  if (c.view.collapsed.isNotEmpty) PopupMenuItem(value: c.expandAll, child: Text(s.expandAll)),
+                  if (c.view.collapsed.isEmpty) PopupMenuItem(value: () => c.collapseToDepth(1), child: Text(s.collapseAll)),
                   PopupMenuItem(value: () => setState(() => _minimap = !_minimap), child: Text(s.minimap)),
                   PopupMenuItem(
                     value: () => _pickLayout(),

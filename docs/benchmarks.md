@@ -1,6 +1,6 @@
 # Benchmarks
 
-Machine: Windows development PC, 8 cores, Dart 3.13.2 (JIT, `dart run`) and Flutter 3.47.2 (`flutter test`, software rendering, test font). **Other work was running at the same time** (LifeFlow's app test suite and a Windows build), so treat these as upper bounds on this machine. Medians of 7 runs after a warm-up. No device figures yet (see the checklist).
+Machine: Windows development PC, 8 cores, Dart 3.13.2 (JIT, `dart run`) and Flutter 3.47.2 (`flutter test`, software rendering, test font). **Other work was running at the same time** (LifeFlow's app test suite and a Windows build), so treat these as upper bounds on this machine. Medians of 7 runs after a warm-up. Device frame times are at the end ([On devices](#on-devices-flutter_driver-profile-builds)).
 
 Maps are realistic shapes: mostly bushy, sometimes deep; text of 2 to 8 words, notes on every 7th node.
 
@@ -48,6 +48,30 @@ Below about 5 screen pixels of text, nodes now draw a bar in the text colour ins
 - **Pan frame**: one pointer move and one frame. Painting is culled to the visible boxes through the layout's grid index.
 - **Zoomed-out frame**: fit to screen, so every node is visible at once (the worst case for painting).
 - **Edit + frame**: change one node's text, relayout, repaint.
+
+## On devices (flutter_driver, profile builds)
+2026-12-15. `example/test_driver/app_test.dart` imports a 1 001-node Markdown outline (10 topics × 99 ideas), then pans it with six 600 ms drags inside `traceAction`; figures are `TimelineSummary` averages per frame, in milliseconds (budget 16.7 at 60 Hz).
+
+- Windows: the development PC, Windows 11, `flutter drive -d windows --profile`.
+- Android: Samsung Galaxy Note 10+ (SM-N975F), Android 12, over wireless adb, `--profile`.
+
+| run | case | Android build | Android raster | Windows build | Windows raster |
+|---|---|---|---|---|---|
+| before the fixes | unfolded | 19.0 | 22.8 | | |
+| viewport notifier, connector grid | unfolded | 13.9 | 22.9 | | |
+| | folded | 9.6 | 7.7 | | |
+| | folded, mini-map off | 9.6 | 6.4 | | |
+| mini-map as a cached image (final) | unfolded | 5.6 | 6.7 | 4.8 | 8.3 |
+| | folded | 3.5 | 5.0 | 2.8 | 5.2 |
+| | folded, mini-map off | 4.4 | 5.8 | | |
+
+What changed, and what each step showed:
+- **Panning rebuilt the whole editor.** A pan notified the controller, so toolbars, panels and the outline rebuilt on every frame. Pan and zoom now notify `viewportListenable` only; the canvas and the mini-map listen to both. Android build time went from 19.0 to 13.9 ms. The further drop to 5.6 ms came with the mini-map change below; likely because recording a thousand-box picture each frame was UI-thread work too, but that was not measured separately.
+- **Connectors were found by walking every edge.** The layout now keeps a grid index of connectors (`MindMapLayout.connectorsIn`); lines over 256 cells go in a separate short list.
+- **The mini-map drew every box on every frame.** Raster stayed at 23 ms unfolded; switching the mini-map off took 1.3 ms off even the folded map. The boxes are now drawn once per layout into an image (`toImageSync`); a frame draws that image and the view frame. Unfolded Android raster went from 22.9 to 6.7 ms; the mini-map now costs under 1 ms.
+- **A large map opened unreadable** (1 001 nodes fitted to a phone screen). A map over 200 nodes with no saved view now opens with its first-level branches folded (`autoCollapseAbove`), and `showStart` fits the map only when that stays at 60 % zoom or more, else centres the root at 100 %.
+
+Run-to-run spread on the phone is about ±1 ms (runs 4 to 6 of the same code: unfolded raster 6.8, 7.9, 6.7). Windows has no mini-map-off row: the wide layout has no mini-map toggle in the script.
 
 ## Memory
 The engine benchmark process peaked at the RSS shown under its table (it holds all maps of every size at once). The 5 000-node map is 336 KB of canonical JSON.

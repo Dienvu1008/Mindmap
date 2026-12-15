@@ -79,7 +79,7 @@ class MindMapCanvasState extends State<MindMapCanvas> {
   @override
   void initState() {
     super.initState();
-    c.addListener(_changed);
+    c.viewAndContent.addListener(_changed);
     // Leaving the inline editor (a toolbar's Done, another field, the back
     // key closing the keyboard) stores what was typed.
     _editFocus.addListener(() {
@@ -97,8 +97,8 @@ class MindMapCanvasState extends State<MindMapCanvas> {
     super.didUpdateWidget(oldWidget);
     final old = oldWidget;
     if (old.controller != widget.controller) {
-      old.controller.removeListener(_changed);
-      widget.controller.addListener(_changed);
+      old.controller.viewAndContent.removeListener(_changed);
+      widget.controller.viewAndContent.addListener(_changed);
       _centered = false;
     }
   }
@@ -122,7 +122,7 @@ class MindMapCanvasState extends State<MindMapCanvas> {
 
   @override
   void dispose() {
-    c.removeListener(_changed);
+    c.viewAndContent.removeListener(_changed);
     _longPress?.cancel();
     _focus.dispose();
     _editFocus.dispose();
@@ -205,7 +205,17 @@ class MindMapCanvasState extends State<MindMapCanvas> {
 
   double get _slop => _kind == PointerDeviceKind.touch ? kTouchSlop : 4;
 
+  /// Set by the inline editor's own listener, which sees a pointer before
+  /// the canvas does: a press inside the editor (to place the caret, to
+  /// select a word) belongs to the text field, not to the canvas.
+  bool _pointerInEditor = false;
+
   void _onDown(PointerDownEvent e) {
+    if (_pointerInEditor) {
+      _pointerInEditor = false;
+      _mode = _Mode.done;
+      return;
+    }
     if (c.view.editingId != null) _commitEdit();
     if (!_focus.hasFocus) _focus.requestFocus();
     _pointers[e.pointer] = e.localPosition;
@@ -505,7 +515,7 @@ class MindMapCanvasState extends State<MindMapCanvas> {
         if (!_centered && size.width > 0 && size.height > 0) {
           _centered = true;
           final v = c.view;
-          if (v.panX == 0 && v.panY == 0) WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? c.centerOn() : null);
+          if (v.panX == 0 && v.panY == 0) WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? c.showStart() : null);
         }
       }
       final layout = c.layout;
@@ -600,7 +610,9 @@ class MindMapCanvasState extends State<MindMapCanvas> {
     return Positioned(
       left: tl.dx,
       top: tl.dy,
-      child: Focus(
+      child: Listener(
+        onPointerDown: (_) => _pointerInEditor = true,
+        child: Focus(
         onKeyEvent: _onEditorKey,
         child: Material(
           elevation: 4,
@@ -627,6 +639,7 @@ class MindMapCanvasState extends State<MindMapCanvas> {
               ),
             ),
           ),
+        ),
         ),
       ),
     );

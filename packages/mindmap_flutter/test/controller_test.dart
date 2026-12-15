@@ -129,6 +129,73 @@ void main() {
     expect(br.dy, lessThanOrEqualTo(600));
   });
 
+  test('a large map opened without a saved view starts with its topics folded', () {
+    var m = MindMap.create(title: 'Big', ids: SequentialIdGenerator(prefix: 'r'));
+    final cmds = MindMapCommands(ids: SequentialIdGenerator(prefix: 'n'));
+    m = applyEdit(m, cmds.insertBranches(m, m.rootId, [
+      for (var i = 0; i < 5; i++) BranchSpec(text: 'T$i', children: [for (var j = 0; j < 60; j++) BranchSpec(text: 'I$i.$j')]),
+      BranchSpec(text: 'leaf topic'),
+    ]));
+    final c = MindMapController(map: m);
+    expect(c.view.collapsed, hasLength(5), reason: 'topics with children, not the leaf topic');
+    expect(c.layout.boxes, hasLength(7));
+    expect(MindMapController(map: m, view: MindMapViewState()).view.collapsed, isEmpty, reason: 'a saved view wins');
+    expect(MindMapController(map: sampleMap()).view.collapsed, isEmpty, reason: 'small maps open whole');
+  });
+
+  test('panning and zooming notify the viewport, not the content listeners', () {
+    final c = sampleController();
+    c.viewportSize = const Size(800, 600);
+    var content = 0, viewport = 0;
+    c.addListener(() => content++);
+    c.viewportListenable.addListener(() => viewport++);
+    c.panBy(const Offset(10, 0));
+    c.zoomBy(1.5);
+    c.fitToScreen();
+    expect((content, viewport), (0, 3));
+    c.select('A');
+    expect(content, 1);
+  });
+
+  test('changing the layout brings the map back to the middle', () {
+    final c = sampleController();
+    c.viewportSize = const Size(800, 600);
+    c.showStart();
+    c.run((m, cmd) => cmd.setLayout(m, m.layout.copyWith(type: LayoutType.radial)));
+    final b = c.layout.bounds;
+    final tl = c.toScreen(Point2(b.left, b.top)), br = c.toScreen(Point2(b.right, b.bottom));
+    expect(tl.dx, closeTo(800 - br.dx, 1));
+    expect(tl.dy, closeTo(600 - br.dy, 1));
+  });
+
+  test('showStart fits a readable map and centres the root of a huge one', () {
+    final c = sampleController();
+    c.viewportSize = const Size(800, 600);
+    c.showStart();
+    expect(c.view.zoom, 1, reason: 'the small map fits at 100 %');
+    var m = MindMap.create(title: 'Tall', ids: SequentialIdGenerator(prefix: 'r'));
+    m = applyEdit(m, MindMapCommands(ids: SequentialIdGenerator(prefix: 'n')).insertBranches(m, m.rootId, [for (var i = 0; i < 150; i++) BranchSpec(text: 'T$i')]));
+    final big = MindMapController(map: m)..viewportSize = const Size(800, 600);
+    big.showStart();
+    expect(big.view.zoom, 1, reason: 'fitting would be unreadable');
+    expect(big.toScreen(big.layout.boxes[m.rootId]!.rect.center).dy, closeTo(300, 1));
+  });
+
+  test('a new child off screen is brought into view to be typed into', () {
+    final c = sampleController();
+    c.viewportSize = const Size(400, 800); // a phone
+    c.setViewport(zoom: 1);
+    c.centerOn();
+    for (var i = 0; i < 12; i++) {
+      c.select(c.map.rootId);
+      c.addChild();
+      final r = c.layout.boxes[c.view.editingId]!.rect;
+      final tl = c.toScreen(Point2(r.left, r.top)), br = c.toScreen(Point2(r.right, r.bottom));
+      expect(tl.dx >= 0 && tl.dy >= 0 && br.dx <= 400 && br.dy <= 800, isTrue, reason: 'child $i on screen: $tl $br');
+      c.endEdit(text: 'Child $i');
+    }
+  });
+
   test('arrow keys follow the layout', () {
     final c = sampleController();
     c.viewportSize = const Size(800, 600);

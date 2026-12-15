@@ -1,13 +1,13 @@
 # Test report (headless)
 
-Run on 2026-12-12, Windows 11 development machine, Flutter 3.47.2 / Dart 3.13.2. These are headless results (`dart test`, `flutter test`). They are **not** device checks; those are in [verification-checklist.md](verification-checklist.md) and still to be done.
+Run on 2026-12-15, Windows 11 development machine, Flutter 3.47.2 / Dart 3.13.2. These are headless results (`dart test`, `flutter test`). An automated run on a Windows PC and an Android phone is described in [verification-checklist.md](verification-checklist.md#automated-device-run-2026-12-15); the manual checklist there is still to be done.
 
 | Suite | Command | Result |
 |---|---|---|
 | Boundaries | `dart run tools/check_boundaries.dart` | OK |
-| `mindmap_engine` | `dart analyze --fatal-infos` / `dart test` | no issues / 101 passed |
-| `mindmap_flutter` | `flutter analyze --fatal-infos` / `flutter test` | no issues / 37 passed |
-| `example` | `flutter analyze` / `flutter test` | no issues / 3 passed (store round trip and unreadable files left alone; format detection; list → editor → autosave) |
+| `mindmap_engine` | `dart analyze --fatal-infos` / `dart test` | no issues / 102 passed |
+| `mindmap_flutter` | `flutter analyze --fatal-infos` / `flutter test` | no issues / 43 passed |
+| `example` | `flutter analyze --fatal-infos` / `flutter test` | no issues / 3 passed (store round trip and unreadable files left alone; format detection; list → editor → autosave) |
 | `example` Windows build | `flutter build windows --release` | built `mindmap_example.exe` (compiles; not a usability check) |
 
 ## What the engine tests cover
@@ -25,7 +25,7 @@ Run on 2026-12-12, Windows 11 development machine, Flutter 3.47.2 / Dart 3.13.2.
 ## What the Flutter tests cover
 | Area | File | Highlights |
 |---|---|---|
-| Controller | `controller_test.dart` | add/edit/undo/redo with focus; root rules; delete selection; refusals; read-only; folding moves selection; new node opens its branch; focus; search reveals and cycles; zoom keeps the focal point; fit shows all; arrow navigation; linking; replacing the map |
+| Controller | `controller_test.dart` | add/edit/undo/redo with focus; root rules; delete selection; refusals; read-only; folding moves selection; new node opens its branch; focus; search reveals and cycles; zoom keeps the focal point; fit shows all; arrow navigation; linking; replacing the map; large maps open folded unless a view is saved; pan and zoom notify only the viewport listeners; `showStart` fits or centres; a layout change recentres; a new child off screen is brought into view |
 | Canvas | `canvas_test.dart` | root centred, semantics labels; click, Ctrl+click, canvas click; double-click edit, Enter stores, Escape cancels, Shift+Enter new line; Tab/Enter/Shift+Tab/Delete/Ctrl+Z/Space/arrows/F2; type-to-edit; mouse drag inside, before, never into own branch; pan and wheel zoom at the cursor, hit testing afterwards; touch drag pans and never moves a node; pinch zoom; long-press menu and long-press drag; right-click menu and the fold badge; Ctrl+L linking; a 1 021-node map |
 | Editor and export | `editor_and_export_test.dart` | wide layout parts and toolbar; outline selection and folding; properties panel text, notes, shape, tags; host reference picker; narrow layout toolbar, Done and properties sheet; search bar; PNG signature, PDF header, SVG text with Vietnamese and escaping |
 | Layout regression | `layout_regression_test.dart` | the canvas fills its space and takes a touch tap in the narrow and the wide layout |
@@ -36,3 +36,5 @@ Run on 2026-12-12, Windows 11 development machine, Flutter 3.47.2 / Dart 3.13.2.
 - The canvas notified listeners while building when it replaced the text measurer. Fixed: the measurer is set silently and listeners are notified after the frame.
 - Leaving the inline editor without Enter (Android "Done", the back key) did not store the text. Fixed: losing focus commits.
 - Engine names clashed with Flutter's (`GrowthDirection`, `BorderStyle`). Renamed `BranchDirection`, `NodeBorderStyle`.
+
+Found on devices (2026-12-15) and fixed: a new child could land off screen on a phone; a 1 001-node map opened fitted and unreadable; a tap inside the inline editor ended editing; panning rebuilt panels and toolbars on every frame and the mini-map redrew every box per frame (Android raster about 23 ms, now about 7; see [benchmarks.md](benchmarks.md#on-devices-flutter_driver-profile-builds)).

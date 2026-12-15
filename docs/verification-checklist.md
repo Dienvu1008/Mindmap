@@ -2,7 +2,22 @@
 
 Headless results (unit and widget tests) are in [test-report.md](test-report.md). This checklist is for a person on real devices; nothing here is ticked until it was done on the device. Record the device, OS version, build (`flutter build windows` / `flutter build apk`) and date.
 
-Build evidence so far: `flutter build windows --release` of `example/` succeeded on the development PC on 2026-12-12 (`build\windows\x64\runner\Release\mindmap_example.exe`, 318 s). That shows it compiles for Windows, not that it is usable. No Android build was made on this machine; CI builds an APK (`.github/workflows/ci.yml`, job `builds`).
+Build evidence so far: `flutter build windows --release` of `example/` succeeded on the development PC on 2026-12-12 (`build\windows\x64\runner\Release\mindmap_example.exe`, 318 s). CI builds an APK (`.github/workflows/ci.yml`, job `builds`).
+
+## Automated device run (2026-12-15)
+`example/test_driver/app_test.dart` drives the example app on a real device (`flutter drive --target=test_driver/app.dart -d <device> --profile`). It passed all 4 groups on:
+- Windows 11, the development PC (wide layout, touch-style pointer events from the driver, not a mouse).
+- Samsung Galaxy Note 10+ (SM-N975F), Android 12, over wireless adb (narrow layout).
+
+What it does, with screenshots in `example/build/device_check/<platform>/`:
+- creates a map, adds three children with the toolbar (typing into the inline editor, a tap inside it keeps it open), undo and redo;
+- switches layouts (radial, both sides) and themes (dark, classic);
+- exports PNG, SVG and PDF (on Windows it also checks the files exist and are not empty);
+- imports a 1 001-node Markdown outline, checks it opens folded, expands and collapses all, and pans it with frame timing (figures in [benchmarks.md](benchmarks.md#on-devices-flutter_driver-profile-builds)).
+
+Device problems it found, now fixed: a new child could appear off screen on a phone (the view now follows the node being edited); a large map opened unreadably small; pans on Android raster at about 23 ms per frame (now about 7).
+
+This does not replace the checklist below: it uses no real mouse, keyboard, IME, screen reader or second device size, and it does not tick any row.
 
 Android note: the example keeps its files beside the app's cache folder (`Directory.systemTemp.parent/files`, see `example/lib/app_dirs.dart`). Check on the device that maps survive closing the app.
 

@@ -7,13 +7,19 @@ import 'package:mindmap_flutter/mindmap_flutter.dart';
 import 'support.dart';
 
 void main() {
-  testWidgets('the root is centred and every node is a semantics node', (tester) async {
+  testWidgets('a small map opens fitted (all of it on screen, at most 100 %); every node is a semantics node', (tester) async {
     final c = sampleController();
     await pumpCanvas(tester, c);
     await tester.pump();
-    final root = nodeCenter(c, c.map.rootId);
-    expect(root.dx, closeTo(500, 1));
-    expect(root.dy, closeTo(350, 1));
+    expect(c.view.zoom, lessThanOrEqualTo(1));
+    final b = c.layout.bounds;
+    final tl = c.toScreen(Point2(b.left, b.top)), br = c.toScreen(Point2(b.right, b.bottom));
+    expect(tl.dx, greaterThanOrEqualTo(0));
+    expect(tl.dy, greaterThanOrEqualTo(0));
+    expect(br.dx, lessThanOrEqualTo(1000));
+    expect(br.dy, lessThanOrEqualTo(700));
+    // Centred: the margins on both sides are equal.
+    expect(tl.dx, closeTo(1000 - br.dx, 1));
     for (final t in ['Root', 'A', 'A1', 'B1', 'C']) {
       expect(find.bySemanticsLabel(t), findsOneWidget);
     }
@@ -55,6 +61,25 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump();
     expect(c.map.node('B')!.text, 'B');
+  });
+
+  testWidgets('a tap inside the inline editor keeps editing (it places the caret)', (tester) async {
+    final c = sampleController();
+    await pumpCanvas(tester, c);
+    c.beginEdit('A');
+    await tester.pump();
+    await tester.pump();
+    final field = find.byKey(const ValueKey('mindmap-inline-editor'));
+    await tester.enterText(field, 'Alpha');
+    await tester.tapAt(tester.getCenter(field), kind: PointerDeviceKind.touch);
+    await tester.pump();
+    expect(c.view.editingId, 'A');
+    expect(c.map.node('A')!.text, 'A', reason: 'not stored yet');
+    // A tap outside, on the canvas, stores it.
+    await tester.tapAt(const Offset(5, 5), kind: PointerDeviceKind.touch);
+    await tester.pump();
+    expect(c.view.editingId, isNull);
+    expect(c.map.node('A')!.text, 'Alpha');
   });
 
   testWidgets('Shift+Enter in the editor is a new line', (tester) async {
@@ -267,7 +292,7 @@ void main() {
     final cmds = MindMapCommands(ids: SequentialIdGenerator(prefix: 'n'));
     final branches = [for (var i = 0; i < 20; i++) BranchSpec(text: 'Branch $i', children: [for (var j = 0; j < 50; j++) BranchSpec(text: 'Leaf $i.$j')])];
     m = applyEdit(m, cmds.insertBranches(m, m.rootId, branches));
-    final c = MindMapController(map: m);
+    final c = MindMapController(map: m, autoCollapseAbove: 1 << 30); // everything shown
     await pumpCanvas(tester, c);
     expect(c.layout.boxes, hasLength(1021));
     await tester.dragFrom(const Offset(10, 10), const Offset(-300, -300), kind: PointerDeviceKind.mouse);

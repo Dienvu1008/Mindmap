@@ -26,11 +26,24 @@ class MindMapController extends ChangeNotifier {
     bool readOnly = false,
     EditHistory? history,
     DateTime Function()? clock,
+    int autoCollapseAbove = 200,
   })  : _readOnly = readOnly,
         commands = MindMapCommands(ids: ids, limits: limits),
         session = MindMapSession(map, history: history, limits: limits, clock: clock),
-        _view = (view ?? MindMapViewState()).prunedTo(map) {
+        _view = (view ?? _firstView(map, autoCollapseAbove)).prunedTo(map) {
     session.addListener(_onSession);
+  }
+
+  /// The view of a map opened for the first time (no saved view): a map
+  /// larger than [autoCollapseAbove] nodes opens with its first-level
+  /// branches folded, so the root and its topics are what one sees, not
+  /// lines leading off screen. Branches open with a tap on their count.
+  static MindMapViewState _firstView(MindMap map, int autoCollapseAbove) {
+    if (map.nodeCount <= autoCollapseAbove) return MindMapViewState();
+    return MindMapViewState(collapsed: {
+      for (final c in map.childrenOf(map.rootId))
+        if (map.hasChildren(c.id)) c.id,
+    });
   }
 
   final MindMapLimits limits;
@@ -63,6 +76,9 @@ class MindMapController extends ChangeNotifier {
   void removeEditListener(void Function(SessionChange change) l) => _editListeners.remove(l);
 
   void _onSession(SessionChange c) {
+    // Layouts place the root differently (its left edge at the origin for
+    // left-to-right, its centre for radial): bring it back to the middle.
+    final layoutTypeChanged = c.before.layout.type != c.after.layout.type;
     _layout = null;
     _sizer?.forMap(c.after);
     final focus = c.edit.focus.where(c.after.contains).toList();
@@ -78,6 +94,7 @@ class MindMapController extends ChangeNotifier {
       }
     }
     notifyListeners();
+    if (layoutTypeChanged) showStart();
   }
 
   // ---- layout -------------------------------------------------------------
@@ -200,6 +217,17 @@ class MindMapController extends ChangeNotifier {
     notifyListeners();
   }
 
+  final _viewport = _Notifier();
+
+  /// Tells only when the zoom or the position changed. Panning notifies
+  /// this, not the controller itself, so toolbars, panels and the outline
+  /// do not rebuild on every frame of a pan; the canvas and the mini-map
+  /// listen to both.
+  Listenable get viewportListenable => _viewport;
+
+  /// The controller and its viewport, for widgets that draw the view.
+  late final Listenable viewAndContent = Listenable.merge([this, _viewport]);
+
   void select(String? id, {bool additive = false}) {
     if (id == null) {
       if (_view.selected.isNotEmpty) _setView(_view.copyWith(selected: const {}));
@@ -217,6 +245,9 @@ class MindMapController extends ChangeNotifier {
   void beginEdit(String id) {
     if (_readOnly || !map.contains(id)) return;
     _setView(_view.copyWith(editingId: id, selected: {id}));
+    // A new child or sibling can land off screen (on a phone, often):
+    // the view follows the node being typed into.
+    ensureVisible(id);
   }
 
   /// Ends inline editing; with [text], stores it (one undoable edit).
@@ -314,7 +345,12 @@ class MindMapController extends ChangeNotifier {
     return Rect2.fromLTRB(a.x, a.y, b.x, b.y);
   }
 
-  void setViewport({double? zoom, double? panX, double? panY}) => _setView(_view.copyWith(zoom: zoom, panX: panX, panY: panY));
+  void setViewport({double? zoom, double? panX, double? panY}) {
+    final next = _view.copyWith(zoom: zoom, panX: panX, panY: panY);
+    if (next.zoom == _view.zoom && next.panX == _view.panX && next.panY == _view.panY) return;
+    _view = next;
+    _viewport.ping();
+  }
 
   void panBy(Offset d) => setViewport(panX: _view.panX + d.dx, panY: _view.panY + d.dy);
 
@@ -337,6 +373,24 @@ class MindMapController extends ChangeNotifier {
     ).clamp(MindMapViewState.minZoom, 1.0);
     final c = b.center;
     setViewport(zoom: z, panX: viewportSize.width / 2 - c.x * z, panY: viewportSize.height / 2 - c.y * z);
+  }
+
+  /// The view a map opens with: everything shown, fitted, when that is
+  /// still readable (at least [minReadableZoom], at most 100 %); otherwise
+  /// the root in the middle at 100 %.
+  void showStart({double minReadableZoom = 0.6, double margin = 24}) {
+    if (viewportSize.isEmpty) return;
+    final b = layout.bounds;
+    final z = math.min(
+      (viewportSize.width - 2 * margin) / math.max(b.width, 1),
+      (viewportSize.height - 2 * margin) / math.max(b.height, 1),
+    );
+    if (z >= minReadableZoom) {
+      fitToScreen(margin: margin);
+    } else {
+      setViewport(zoom: 1);
+      centerOn();
+    }
   }
 
   /// Moves the view so [id] (default: the root) is in the middle.
@@ -478,6 +532,11 @@ class MindMapController extends ChangeNotifier {
   @override
   void dispose() {
     session.removeListener(_onSession);
+    _viewport.dispose();
     super.dispose();
   }
+}
+
+class _Notifier extends ChangeNotifier {
+  void ping() => notifyListeners();
 }

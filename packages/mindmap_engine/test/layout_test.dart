@@ -115,6 +115,21 @@ void main() {
     expect(f.boxes['A']!.depth, 0);
   });
 
+  test('connectorsIn finds exactly the lines whose box touches the area', () {
+    for (final t in [LayoutType.leftToRight, LayoutType.radial]) {
+      final m = randomMap(800, seed: 21);
+      final l = computeLayout(m, config: m.layout.copyWith(type: t));
+      for (final area in [
+        Rect2.fromCenter(Point2.zero, const Size2(600, 400)),
+        Rect2(l.bounds.left, l.bounds.top, 300, 300),
+        l.bounds,
+      ]) {
+        final expected = {for (final c in l.connectors) if (c.bounds.inflate(2).overlaps(area)) c.childId};
+        expect(l.connectorsIn(area).map((c) => c.childId).toSet(), expected, reason: '$t $area');
+      }
+    }
+  });
+
   test('hit testing finds the box under a point', () {
     final m = randomMap(500, seed: 9);
     final l = computeLayout(m);
