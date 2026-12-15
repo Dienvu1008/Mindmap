@@ -37,4 +37,4 @@ dart run packages/mindmap_engine/tool/benchmark.dart
 [ADR-0001](docs/adr/0001-native-dart-engine.md) native engine · [0002](docs/adr/0002-package-boundaries.md) packages · [0003](docs/adr/0003-model-and-canonical-format.md) model and format · [0004](docs/adr/0004-edits-undo-and-merge.md) edits, undo, merge · [0005](docs/adr/0005-layout.md) layout · [0006](docs/adr/0006-import-export.md) import/export · [0007](docs/adr/0007-lifeflow-integration.md) LifeFlow (proposed)
 
 ## Licence
-Not chosen yet (see ADR-0002). Until the owner adds a LICENSE file, all rights are reserved.
+MIT ([LICENSE](LICENSE)), chosen by the owner for LifeFlow (ADR-0007 D1).
